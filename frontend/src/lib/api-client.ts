@@ -1,4 +1,6 @@
-const baseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, "") ?? "";
+const DEFAULT_PROD_API_BASE_URL = "https://youpi-pg-checkout.onrender.com";
+const configuredBaseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim();
+const baseUrl = (configuredBaseUrl || (import.meta.env.PROD ? DEFAULT_PROD_API_BASE_URL : "")).replace(/\/$/, "");
 
 export class ApiRequestError extends Error {
   constructor(
