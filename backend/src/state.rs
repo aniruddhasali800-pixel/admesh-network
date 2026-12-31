@@ -51,9 +51,13 @@ impl AppState {
                 .await
                 .context("connect MongoDB")?;
             let db = database_from_client(&client);
-            ensure_indexes(&db)
-                .await
-                .context("ensure MongoDB indexes")?;
+            // Run index setup in the background so startup binds $PORT promptly on Render
+            // even if Atlas takes a moment to respond or needs IP allowlist updates.
+            tokio::spawn(async move {
+                if let Err(err) = ensure_indexes(&db).await {
+                    tracing::warn!(error = %err, "MongoDB ensure_indexes failed during startup");
+                }
+            });
             Some(client)
         } else {
             None
