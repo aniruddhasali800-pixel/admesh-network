@@ -148,7 +148,7 @@ pub fn database_from_client(client: &Client) -> Database {
         .ok()
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "adnet".to_string());
+        .unwrap_or_else(|| "admesh_network".to_string());
     client.database(&db_name)
 }
 
