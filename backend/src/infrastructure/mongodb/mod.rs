@@ -810,19 +810,32 @@ impl MongoBusinessAdRepository {
         self.db.collection("business_ads")
     }
 
+    fn decode_ad_doc(doc: &Document) -> Result<BusinessAdRecord, AdError> {
+        let mut record: BusinessAdRecord = decode_payload(doc).map_err(AdError::Internal)?;
+        if let Ok(key) = doc.get_str("video_storage_key") {
+            record.video_storage_key = Some(key.to_string());
+        }
+        if let Ok(sha_json) = doc.get_str("video_sha256_json")
+            && let Ok(bytes) = serde_json::from_str::<Vec<u8>>(sha_json)
+        {
+            record.video_sha256 = Some(bytes);
+        }
+        Ok(record)
+    }
+
     async fn collect_ads(&self, filter: Document) -> Result<Vec<BusinessAdRecord>, AdError> {
         let mut cursor = self.ads().find(filter).await.map_err(map_mongo_ad_err)?;
         let mut out = Vec::new();
         while cursor.advance().await.map_err(map_mongo_ad_err)? {
             let doc = cursor.deserialize_current().map_err(map_mongo_ad_err)?;
-            out.push(decode_payload(&doc).map_err(AdError::Internal)?);
+            out.push(Self::decode_ad_doc(&doc)?);
         }
         Ok(out)
     }
 
     fn to_doc(record: &BusinessAdRecord) -> Result<Document, AdError> {
         let payload_json = encode_payload(record).map_err(AdError::Internal)?;
-        Ok(doc! {
+        let mut doc = doc! {
             "id": record.id.to_string(),
             "organization_id": record.organization_id.to_string(),
             "status": record.status.as_str(),
@@ -830,7 +843,15 @@ impl MongoBusinessAdRepository {
             "created_at_ms": record.created_at.timestamp_millis(),
             "updated_at_ms": record.updated_at.timestamp_millis(),
             "payload_json": payload_json,
-        })
+        };
+        if let Some(ref key) = record.video_storage_key {
+            doc.insert("video_storage_key", key.as_str());
+        }
+        if let Some(ref sha) = record.video_sha256 {
+            let sha_json = encode_payload(sha).map_err(AdError::Internal)?;
+            doc.insert("video_sha256_json", sha_json);
+        }
+        Ok(doc)
     }
 }
 
@@ -857,10 +878,7 @@ impl BusinessAdRepository for MongoBusinessAdRepository {
             })
             .await
             .map_err(map_mongo_ad_err)?;
-        doc.as_ref()
-            .map(decode_payload)
-            .transpose()
-            .map_err(AdError::Internal)
+        doc.as_ref().map(Self::decode_ad_doc).transpose()
     }
 
     async fn get_public_ad(&self, ad_id: Uuid) -> Result<Option<BusinessAdRecord>, AdError> {
@@ -869,10 +887,7 @@ impl BusinessAdRepository for MongoBusinessAdRepository {
             .find_one(doc! { "id": ad_id.to_string() })
             .await
             .map_err(map_mongo_ad_err)?;
-        doc.as_ref()
-            .map(decode_payload)
-            .transpose()
-            .map_err(AdError::Internal)
+        doc.as_ref().map(Self::decode_ad_doc).transpose()
     }
 
     async fn list_active_public_ads(&self) -> Result<Vec<BusinessAdRecord>, AdError> {
