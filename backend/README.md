@@ -1,22 +1,65 @@
-# Advertising Network Backend
+# AdMesh Network Backend
 
-Rust/Axum backend scaffold for a first release covering websites, Unity games, and Unreal games. The React application is a separate project and is not included here.
+Rust/Axum API for the AdMesh Network React/Vite frontend. The current test setup uses **one backend and MongoDB Atlas**. PostgreSQL and Redis remain optional dependencies in the codebase but are disabled by the test configuration.
 
-## Current status
+## Current implementation status
 
-The API starts with `/api/v1/health`, `/api/v1/ready`, and generated OpenAPI JSON at `/api-docs/openapi.json`. Other API areas are reserved and return an explicit `501 not_implemented`. PostgreSQL, MongoDB, and Redis connection setup is configuration gated. Payment, payout, Clerk verification/webhooks, scanning, ad selection, and financial posting are not production features yet.
+The MongoDB connection is enabled by `config/app.json`. At startup the API reads `MONGODB_URI`, selects `MONGODB_DATABASE` (default `admesh_network`), checks the connection, and creates the indexes used by the MongoDB repositories.
 
-PostgreSQL is the intended source of truth for identity references, tenancy, campaign and financial state. MongoDB is reserved for scan documents. Redis is a cache/coordination layer. Financial amounts use integer minor units. The ledger migration establishes entries and transaction identity; application posting rules and database-enforced balanced posting still need implementation.
+The following areas have MongoDB-backed handlers already wired:
+
+- Publisher profile and website registration, listing, update and deletion.
+- Website verification, placements, scans, integration configuration and public SDK loader.
+- Advertiser video-ad metadata: create, list, update, delete and public active-ad listing.
+- Video upload and playback endpoints.
+
+Other areas such as full campaign management, analytics, billing, payments, wallets, payouts and conversions are still reserved or return `501 not_implemented`. This is a connected testing foundation, not a complete production ad network.
+
+### Video storage note
+
+Video metadata is saved in MongoDB, but video file bytes are currently stored on the backend's local disk using `AD_VIDEO_STORAGE_DIR`. The local Docker Compose setup uses a persistent named volume. A typical Render filesystem may be ephemeral unless a persistent disk is attached, so do not rely on local-disk uploads surviving a redeploy or instance replacement. MongoDB GridFS or dedicated object storage/CDN should be added before production video hosting.
 
 ## Local setup
 
 1. Install stable Rust and Docker Compose.
-2. Copy `.env.example` to `.env` and set private values only in the local environment.
-3. Start dependencies with `docker compose up -d postgres mongodb redis`.
-4. Start the API with `cargo run --bin ad-network-api` from this directory.
-5. Check `http://localhost:8080/api/v1/health` and load `http://localhost:8080/api-docs/openapi.json` in an API client.
+2. From this directory, copy `.env.example` to `.env`.
+3. Set `MONGODB_URI` to your private MongoDB Atlas connection string. Keep it only in the local `.env` file or a hosting provider's secret environment settings.
+4. Set `MONGODB_DATABASE=admesh_network`.
+5. Start only MongoDB: `docker compose up -d mongodb`.
+6. Run the API: `cargo run --bin ad-network-api`.
+7. Check `http://localhost:8080/health`, `http://localhost:8080/ready`, and `http://localhost:8080/api-docs/openapi.json`.
 
-The default config leaves all dependencies disabled. Set `infrastructure.*` in `config/app.json` to true to require the corresponding environment URL. Do not enable Clerk/payment/email providers until their adapters and credentials are deliberately configured.
+For a complete local Docker stack using a local MongoDB container and local video volume, run `docker compose up --build`. That Compose file enables the development header authorizer only for local testing.
+
+## Frontend connection
+
+The frontend uses `VITE_API_BASE_URL` as its single API base URL.
+
+- Local development: `VITE_API_BASE_URL=http://localhost:8080` (or leave it unset to use the Vite proxy).
+- Vercel: set `VITE_API_BASE_URL` to the actual public Render URL for this AdMesh API, with no trailing slash, then redeploy the frontend.
+- Backend: set `CORS_ALLOWED_ORIGINS` to the exact Vercel production domain and any preview/test domains you intend to use.
+
+The frontend no longer falls back to the unrelated YouPI checkout service. A production build without `VITE_API_BASE_URL` now reports a configuration error instead of silently sending AdMesh requests to another project.
+
+## Environment variables
+
+Backend:
+
+- `APP_HOST=0.0.0.0`
+- `APP_PORT=8080`
+- `APP_ENV=production` for a public deployment
+- `MONGODB_URI` (secret; never commit it)
+- `MONGODB_DATABASE=admesh_network`
+- `CORS_ALLOWED_ORIGINS` (comma-separated exact origins)
+- `AD_VIDEO_STORAGE_DIR`
+- `MAX_AD_VIDEO_BYTES`
+
+For local testing only, `DEV_PUBLISHER_AUTH=true` may be enabled while `APP_ENV` is not production. Never enable this development header bypass on a public production service. Production publisher routes require a properly configured bearer-token verifier; Clerk verification is not yet complete in this scaffold.
+
+Frontend:
+
+- `VITE_API_BASE_URL` (public API base URL; not a secret)
+- `VITE_CLERK_PUBLISHABLE_KEY` (only when the Clerk frontend integration is configured)
 
 ## Useful commands
 
@@ -24,15 +67,5 @@ The default config leaves all dependencies disabled. Set `infrastructure.*` in `
 - `cargo check --all-targets`
 - `cargo test`
 - `cargo clippy --all-targets -- -D warnings`
-- `cargo run --bin ad-network-worker`
 
-`cargo test` currently covers only foundational domain behavior. See `docs/testing/README.md` for the staged plan.
-
-## Configuration
-
-Non-secret defaults live in `config/*.json`. Private provider credentials belong in environment variables or a managed secret store. No `.env` is tracked. `APP_CONFIG`, `APP_HOST`, and `APP_PORT` are supported by the current loader. Other variables are consumed only by enabled connection adapters.
-
-## Architecture and security
-
-See `docs/architecture/overview.md`, `docs/security/scanner.md`, `docs/authentication/clerk.md`, and `docs/database/schema.md`. This scaffold does not claim production readiness, verified Clerk auth, live payment processing, durable worker execution, or effective fraud detection.
-
+Do not claim an endpoint is ready unless it has been tested against a running MongoDB instance. No live Atlas connection or deployed Render service is configured by this repository change.
