@@ -12,6 +12,7 @@ use utoipa::OpenApi;
 
 const DEFAULT_CORS_ORIGINS: &[&str] = &[
     "https://admesh-network.vercel.app",
+    "https://admesh-test-site.vercel.app",
     "http://localhost:5173",
     "http://127.0.0.1:5173",
 ];
