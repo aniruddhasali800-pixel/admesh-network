@@ -1,9 +1,17 @@
-const DEFAULT_PROD_API_BASE_URL = "https://youpi-pg-checkout.onrender.com";
 const configuredBaseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim();
-const baseUrl = (configuredBaseUrl || (import.meta.env.PROD ? DEFAULT_PROD_API_BASE_URL : "")).replace(/\/$/, "");
+const baseUrl = (configuredBaseUrl || "").replace(/\/+$/, "");
+
+function buildApiUrl(path: string): string {
+  if (import.meta.env.PROD && !baseUrl) {
+    throw new Error(
+      "VITE_API_BASE_URL is not configured. Set it to the AdMesh backend URL in Vercel and redeploy.",
+    );
+  }
+  return `${baseUrl}${path}`;
+}
 
 export function resolveApiUrl(path: string): string {
-  return `${baseUrl}${path}`;
+  return buildApiUrl(path);
 }
 
 export class ApiRequestError extends Error {
@@ -23,7 +31,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}, token?
   headers.set("Accept", "application/json");
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   if (token) headers.set("Authorization", `Bearer ${token}`);
-  const response = await fetch(`${baseUrl}${path}`, { ...init, headers });
+  const response = await fetch(buildApiUrl(path), { ...init, headers });
   const body: unknown = await response.json().catch(() => undefined);
   if (!response.ok) {
     const apiError = body as { error?: { code?: string; message?: string; request_id?: string } } | undefined;
