@@ -1,6 +1,10 @@
 use crate::{
     api::extractors::{DefaultPublisherAuthorizer, PublisherAuthorizer},
     config::AppConfig,
+    infrastructure::mongodb::{
+        MongoBusinessAdRepository, MongoPublisherRepository, database_from_client, ensure_indexes,
+        should_connect_mongodb,
+    },
     modules::{
         creatives::{
             AdVideoStorage, BusinessAdRepository, BusinessAdService, InMemoryAdVideoStorage,
@@ -40,14 +44,17 @@ impl AppState {
         } else {
             None
         };
-        let mongodb = if config.infrastructure.mongodb {
+        let mongodb = if should_connect_mongodb(config.infrastructure.mongodb) {
             let uri =
                 env::var("MONGODB_URI").context("MONGODB_URI required when mongodb is enabled")?;
-            Some(
-                MongoClient::with_uri_str(uri)
-                    .await
-                    .context("connect MongoDB")?,
-            )
+            let client = MongoClient::with_uri_str(uri)
+                .await
+                .context("connect MongoDB")?;
+            let db = database_from_client(&client);
+            ensure_indexes(&db)
+                .await
+                .context("ensure MongoDB indexes")?;
+            Some(client)
         } else {
             None
         };
@@ -63,13 +70,19 @@ impl AppState {
             None
         };
 
-        let repo: Arc<dyn PublisherRepository> = match &postgres {
-            Some(pool) => Arc::new(PostgresPublisherRepository::new(pool.clone())),
-            None => Arc::new(InMemoryPublisherRepository::new()),
+        let repo: Arc<dyn PublisherRepository> = if let Some(pool) = &postgres {
+            Arc::new(PostgresPublisherRepository::new(pool.clone()))
+        } else if let Some(client) = &mongodb {
+            Arc::new(MongoPublisherRepository::new(database_from_client(client)))
+        } else {
+            Arc::new(InMemoryPublisherRepository::new())
         };
-        let ad_repo: Arc<dyn BusinessAdRepository> = match &postgres {
-            Some(pool) => Arc::new(PostgresBusinessAdRepository::new(pool.clone())),
-            None => Arc::new(InMemoryBusinessAdRepository::new()),
+        let ad_repo: Arc<dyn BusinessAdRepository> = if let Some(pool) = &postgres {
+            Arc::new(PostgresBusinessAdRepository::new(pool.clone()))
+        } else if let Some(client) = &mongodb {
+            Arc::new(MongoBusinessAdRepository::new(database_from_client(client)))
+        } else {
+            Arc::new(InMemoryBusinessAdRepository::new())
         };
         let ad_storage: Arc<dyn AdVideoStorage> = Arc::new(LocalDiskAdVideoStorage::from_env());
 

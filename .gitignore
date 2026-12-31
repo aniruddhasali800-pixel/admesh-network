@@ -1,0 +1,7 @@
+# Never commit credential or environment files
+.env
+.env.*
+*.env
+!.env.example
+!backend/.env.example
+!frontend/.env.example
