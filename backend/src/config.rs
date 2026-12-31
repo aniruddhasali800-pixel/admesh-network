@@ -32,8 +32,12 @@ impl AppConfig {
         if let Ok(host) = env::var("APP_HOST") {
             config.host = host;
         }
-        if let Ok(port) = env::var("APP_PORT") {
-            config.port = port.parse().context("APP_PORT must be a valid u16")?;
+        // Render injects PORT at runtime. Prefer it over APP_PORT so the service
+        // always binds to the port Render routes traffic to.
+        if let Ok(port) = env::var("PORT").or_else(|_| env::var("APP_PORT")) {
+            config.port = port
+                .parse()
+                .context("PORT or APP_PORT must be a valid u16")?;
         }
         if config.service_name.trim().is_empty() {
             anyhow::bail!("service_name must not be empty");
