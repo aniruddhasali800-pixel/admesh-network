@@ -1,0 +1,1 @@
+CREATE TABLE moderation_cases (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid REFERENCES organizations(id), resource_type text NOT NULL, resource_id text NOT NULL, status text NOT NULL DEFAULT 'open', reason text NOT NULL, reviewer_user_id uuid REFERENCES app_users(id), created_at timestamptz NOT NULL DEFAULT now(), resolved_at timestamptz);

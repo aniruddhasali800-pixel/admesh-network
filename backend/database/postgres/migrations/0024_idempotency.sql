@@ -1,0 +1,1 @@
+CREATE TABLE idempotency_records (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid REFERENCES organizations(id), idempotency_key text NOT NULL, operation text NOT NULL, response_status integer, response_body jsonb, created_at timestamptz NOT NULL DEFAULT now(), expires_at timestamptz NOT NULL, UNIQUE(organization_id,operation,idempotency_key));

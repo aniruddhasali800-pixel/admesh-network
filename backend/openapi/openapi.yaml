@@ -1,0 +1,42 @@
+openapi: 3.1.0
+info:
+  title: Advertising Network API
+  version: 0.1.0
+  description: Versioned backend contract scaffold. Unimplemented feature endpoints return 501.
+servers:
+  - url: /api/v1
+paths:
+  /health:
+    get:
+      operationId: health
+      responses:
+        '200': { description: API process is responding }
+  /ready:
+    get:
+      operationId: readiness
+      responses:
+        '200': { description: Configured dependencies are ready }
+        '503': { description: A configured dependency is unavailable }
+  /me:
+    get:
+      operationId: currentUser
+      responses:
+        '501': { description: Authentication-backed current-user endpoint is not implemented }
+  /ads:
+    post:
+      operationId: requestAd
+      responses:
+        '501': { description: Ad delivery is not implemented }
+components:
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            request_id: { type: [string, 'null'] }

@@ -1,0 +1,4 @@
+{
+  "collection": "website_pages",
+  "document": { "_id": "ObjectId", "website_id": "uuid", "url": "string", "canonical_url": "string", "title": "string|null", "description": "string|null", "language": "string|null", "content_hash": "string", "categories": ["string"], "http_status": "int", "scanned_at": "date", "scan_id": "uuid" }
+}

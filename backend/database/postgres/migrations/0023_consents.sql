@@ -1,0 +1,1 @@
+CREATE TABLE consent_records (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid REFERENCES app_users(id), organization_id uuid REFERENCES organizations(id), purpose text NOT NULL, policy_version text NOT NULL, granted boolean NOT NULL, recorded_at timestamptz NOT NULL DEFAULT now());

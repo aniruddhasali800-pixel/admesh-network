@@ -1,0 +1,1 @@
+CREATE TABLE billing_records (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), campaign_id uuid NOT NULL REFERENCES campaigns(id), period_start timestamptz NOT NULL, period_end timestamptz NOT NULL, spend_minor bigint NOT NULL CHECK(spend_minor>=0), currency char(3) NOT NULL, status text NOT NULL DEFAULT 'draft', created_at timestamptz NOT NULL DEFAULT now());

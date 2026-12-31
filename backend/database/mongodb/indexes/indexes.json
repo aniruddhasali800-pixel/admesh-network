@@ -1,0 +1,6 @@
+[
+  { "collection": "website_pages", "keys": { "website_id": 1, "canonical_url": 1 }, "unique": true },
+  { "collection": "website_pages", "keys": { "website_id": 1, "scanned_at": -1 } },
+  { "collection": "scan_snapshots", "keys": { "website_id": 1, "started_at": -1 } },
+  { "collection": "scan_snapshots", "keys": { "scan_id": 1 }, "unique": true }
+]

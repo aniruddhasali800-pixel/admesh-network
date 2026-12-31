@@ -1,0 +1,10 @@
+FROM rust:1.88-slim AS builder
+WORKDIR /app
+COPY . .
+RUN cargo build --release --bin ad-network-worker
+FROM debian:bookworm-slim
+COPY --from=builder /app/target/release/ad-network-worker /usr/local/bin/ad-network-worker
+COPY config /app/config
+WORKDIR /app
+CMD ["ad-network-worker"]
+

@@ -1,0 +1,1 @@
+INSERT INTO ad_formats(code, description) VALUES ('banner','Standard image banner'), ('native','Contextual native placement'), ('game_interstitial','Full-screen game placement') ON CONFLICT DO NOTHING;

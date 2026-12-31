@@ -1,0 +1,1 @@
+CREATE TABLE invoices (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid NOT NULL REFERENCES organizations(id), billing_record_id uuid REFERENCES billing_records(id), invoice_number text NOT NULL UNIQUE, amount_minor bigint NOT NULL, currency char(3) NOT NULL, status text NOT NULL DEFAULT 'issued', issued_at timestamptz NOT NULL DEFAULT now());

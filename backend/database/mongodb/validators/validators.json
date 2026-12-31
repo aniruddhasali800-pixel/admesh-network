@@ -1,0 +1,4 @@
+{
+  "website_pages": { "bsonType": "object", "required": ["website_id", "canonical_url", "content_hash", "scanned_at"], "properties": { "website_id": { "bsonType": "string" }, "canonical_url": { "bsonType": "string" }, "title": { "bsonType": ["string", "null"] }, "description": { "bsonType": ["string", "null"] }, "scanned_at": { "bsonType": "date" } } },
+  "scan_snapshots": { "bsonType": "object", "required": ["website_id", "scan_id", "status", "started_at"], "properties": { "status": { "enum": ["queued", "running", "completed", "failed"] }, "page_count": { "bsonType": "int", "minimum": 0 } } }
+}

@@ -1,0 +1,2 @@
+CREATE TABLE outbox_events (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), aggregate_type text NOT NULL, aggregate_id text NOT NULL, event_type text NOT NULL, payload jsonb NOT NULL, available_at timestamptz NOT NULL DEFAULT now(), attempts integer NOT NULL DEFAULT 0, locked_at timestamptz, published_at timestamptz, created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX outbox_ready_idx ON outbox_events(available_at) WHERE published_at IS NULL;

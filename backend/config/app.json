@@ -1,0 +1,7 @@
+{
+  "service_name": "ad-network-backend",
+  "host": "0.0.0.0",
+  "port": 8080,
+  "log_json": false,
+  "infrastructure": { "postgres": false, "mongodb": false, "redis": false }
+}

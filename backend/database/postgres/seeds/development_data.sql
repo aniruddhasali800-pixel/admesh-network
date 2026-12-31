@@ -1,0 +1,1 @@
+-- Never seed real users, credentials, payment methods, or financial balances.

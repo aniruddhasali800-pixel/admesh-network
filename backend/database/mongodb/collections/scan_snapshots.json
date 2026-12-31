@@ -1,0 +1,4 @@
+{
+  "collection": "scan_snapshots",
+  "document": { "_id": "ObjectId", "website_id": "uuid", "scan_id": "uuid", "status": "queued|running|completed|failed", "started_at": "date", "finished_at": "date|null", "page_count": "int", "error_code": "string|null", "scanner_version": "string" }
+}

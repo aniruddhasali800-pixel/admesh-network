@@ -1,0 +1,1 @@
+CREATE INDEX organization_memberships_user_idx ON organization_memberships(user_id);

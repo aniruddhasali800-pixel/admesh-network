@@ -1,0 +1,2 @@
+CREATE TABLE audit_logs (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organization_id uuid REFERENCES organizations(id), actor_user_id uuid REFERENCES app_users(id), action text NOT NULL, resource_type text NOT NULL, resource_id text, request_id text, detail jsonb NOT NULL DEFAULT '{}'::jsonb, created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX audit_logs_org_created_idx ON audit_logs(organization_id,created_at DESC);

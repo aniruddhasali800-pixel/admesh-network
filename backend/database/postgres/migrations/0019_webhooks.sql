@@ -1,0 +1,1 @@
+CREATE TABLE webhook_events (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), provider text NOT NULL, provider_event_id text NOT NULL, payload jsonb NOT NULL, status text NOT NULL DEFAULT 'received', received_at timestamptz NOT NULL DEFAULT now(), processed_at timestamptz, UNIQUE(provider,provider_event_id));
