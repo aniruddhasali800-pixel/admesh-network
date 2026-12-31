@@ -17,12 +17,19 @@ use utoipa::OpenApi;
         v1::publishers::get_integration_diagnostics,
         v1::publishers::get_public_website_config,
         v1::publishers::get_public_sdk_js,
+        v1::ads::list_ads,
+        v1::ads::create_ad,
+        v1::ads::upload_ad_video,
+        v1::ads::list_active_public_ads,
+        v1::ads::stream_public_ad_video,
     ),
-    components(schemas(v1::health::HealthResponse)),
+    components(schemas(v1::health::HealthResponse, v1::ads::CreateAdRequest)),
     tags(
         (name = "system", description = "Health and readiness"),
         (name = "publishers", description = "Publisher profile, websites, verification, placements, and config"),
         (name = "public-integrations", description = "Public read-only website integration configuration"),
+        (name = "ads", description = "Business/Advertiser video ad creation and uploads"),
+        (name = "public-ads", description = "Public video ad serving and streaming"),
     )
 )]
 pub struct ApiDoc;

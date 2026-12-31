@@ -49,6 +49,7 @@ fn build_cors_layer() -> CorsLayer {
             HeaderName::from_static("x-dev-org-id"),
             HeaderName::from_static("x-dev-publisher-name"),
             HeaderName::from_static("x-dev-user-id"),
+            HeaderName::from_static("x-file-name"),
             HeaderName::from_static("x-request-id"),
         ])
 }

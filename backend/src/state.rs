@@ -1,11 +1,17 @@
 use crate::{
     api::extractors::{DefaultPublisherAuthorizer, PublisherAuthorizer},
     config::AppConfig,
-    modules::publishers::{
-        repository::{
-            InMemoryPublisherRepository, PostgresPublisherRepository, PublisherRepository,
+    modules::{
+        creatives::{
+            AdVideoStorage, BusinessAdRepository, BusinessAdService, InMemoryAdVideoStorage,
+            InMemoryBusinessAdRepository, LocalDiskAdVideoStorage, PostgresBusinessAdRepository,
         },
-        service::PublisherService,
+        publishers::{
+            repository::{
+                InMemoryPublisherRepository, PostgresPublisherRepository, PublisherRepository,
+            },
+            service::PublisherService,
+        },
     },
 };
 use anyhow::{Context, Result};
@@ -22,6 +28,7 @@ pub struct AppState {
     pub redis: Option<ConnectionManager>,
     pub publisher_service: PublisherService,
     pub publisher_authorizer: Arc<dyn PublisherAuthorizer>,
+    pub ad_service: BusinessAdService,
 }
 
 impl AppState {
@@ -60,6 +67,11 @@ impl AppState {
             Some(pool) => Arc::new(PostgresPublisherRepository::new(pool.clone())),
             None => Arc::new(InMemoryPublisherRepository::new()),
         };
+        let ad_repo: Arc<dyn BusinessAdRepository> = match &postgres {
+            Some(pool) => Arc::new(PostgresBusinessAdRepository::new(pool.clone())),
+            None => Arc::new(InMemoryBusinessAdRepository::new()),
+        };
+        let ad_storage: Arc<dyn AdVideoStorage> = Arc::new(LocalDiskAdVideoStorage::from_env());
 
         Ok(Self {
             config,
@@ -68,6 +80,7 @@ impl AppState {
             redis,
             publisher_service: PublisherService::new(repo),
             publisher_authorizer: Arc::new(DefaultPublisherAuthorizer::from_env()),
+            ad_service: BusinessAdService::new(ad_repo, ad_storage),
         })
     }
 
@@ -75,6 +88,8 @@ impl AppState {
         publisher_service: PublisherService,
         publisher_authorizer: Arc<dyn PublisherAuthorizer>,
     ) -> Self {
+        let ad_repo: Arc<dyn BusinessAdRepository> = Arc::new(InMemoryBusinessAdRepository::new());
+        let ad_storage: Arc<dyn AdVideoStorage> = Arc::new(InMemoryAdVideoStorage::default());
         Self {
             config: AppConfig {
                 service_name: "ad-network-backend-test".to_string(),
@@ -88,6 +103,7 @@ impl AppState {
             redis: None,
             publisher_service,
             publisher_authorizer,
+            ad_service: BusinessAdService::new(ad_repo, ad_storage),
         }
     }
 

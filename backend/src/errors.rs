@@ -1,4 +1,4 @@
-use crate::modules::publishers::PublisherError;
+use crate::modules::{creatives::AdError, publishers::PublisherError};
 use axum::{
     Json,
     http::StatusCode,
@@ -62,6 +62,33 @@ impl IntoResponse for PublisherError {
             }
             PublisherError::Internal(err) => {
                 tracing::error!(error = %err, "internal publisher error");
+                error_response(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "internal_error",
+                    "An internal server error occurred.",
+                )
+            }
+        }
+    }
+}
+
+impl IntoResponse for AdError {
+    fn into_response(self) -> Response {
+        match self {
+            AdError::Validation(msg) => {
+                error_response(StatusCode::BAD_REQUEST, "validation_error", msg)
+            }
+            AdError::PayloadTooLarge(msg) => {
+                error_response(StatusCode::PAYLOAD_TOO_LARGE, "payload_too_large", msg)
+            }
+            AdError::UnsupportedMediaType(msg) => error_response(
+                StatusCode::UNSUPPORTED_MEDIA_TYPE,
+                "unsupported_media_type",
+                msg,
+            ),
+            AdError::NotFound(msg) => error_response(StatusCode::NOT_FOUND, "not_found", msg),
+            AdError::Internal(err) => {
+                tracing::error!(error = %err, "internal ad error");
                 error_response(
                     StatusCode::INTERNAL_SERVER_ERROR,
                     "internal_error",
