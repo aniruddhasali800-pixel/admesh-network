@@ -59,16 +59,26 @@ export const adsApi = {
 
   async uploadVideo(adId: string, file: File): Promise<BusinessAd> {
     const contentType = file.type || "video/mp4";
+    const safeHeaderName = file.name.replace(/[^\x20-\x7E]/g, "_").trim() || "ad-video.mp4";
     const headers = new Headers(authHeaders());
     headers.set("Content-Type", contentType);
-    headers.set("x-file-name", file.name);
+    headers.set("x-file-name", safeHeaderName);
     headers.set("Accept", "application/json");
 
-    const response = await fetch(resolveApiUrl(`/api/v1/ads/${adId}/video`), {
-      method: "PUT",
-      headers,
-      body: file,
-    });
+    const url = resolveApiUrl(`/api/v1/ads/${adId}/video`);
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        method: "PUT",
+        headers,
+        body: file,
+      });
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : "Network error";
+      throw new Error(
+        `Video upload could not reach backend (${reason}). Verify the backend is running, CORS allows ${window.location.origin}, and the video is under 25 MB.`,
+      );
+    }
     const payload: unknown = await response.json().catch(() => undefined);
     if (!response.ok) {
       const apiErr = payload as { error?: { message?: string } } | undefined;

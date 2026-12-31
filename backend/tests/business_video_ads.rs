@@ -298,3 +298,29 @@ async fn openapi_includes_business_video_ad_paths() {
     assert!(paths.contains_key("/api/v1/public/ads/serve"));
     assert!(paths.contains_key("/api/v1/public/ads/{id}/video"));
 }
+
+#[tokio::test]
+async fn cors_preflight_allows_vercel_frontend_and_video_upload_headers() {
+    let app = setup_app().await;
+    let req = Request::builder()
+        .method(Method::OPTIONS)
+        .uri("/api/v1/ads/11111111-1111-4111-8111-111111111111/video")
+        .header("origin", "https://admesh-network.vercel.app")
+        .header("access-control-request-method", "PUT")
+        .header(
+            "access-control-request-headers",
+            "content-type,x-dev-org-id,x-dev-publisher-name,x-file-name",
+        )
+        .body(Body::empty())
+        .unwrap();
+    let resp = app.oneshot(req).await.unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(
+        resp.headers()
+            .get("access-control-allow-origin")
+            .unwrap()
+            .to_str()
+            .unwrap(),
+        "https://admesh-network.vercel.app"
+    );
+}

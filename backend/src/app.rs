@@ -18,20 +18,24 @@ const DEFAULT_CORS_ORIGINS: &[&str] = &[
 ];
 
 fn build_cors_layer() -> CorsLayer {
-    let raw_origins = std::env::var("CORS_ALLOWED_ORIGINS").unwrap_or_default();
-    let parsed_origins: Vec<HeaderValue> = if raw_origins.trim().is_empty() {
-        DEFAULT_CORS_ORIGINS
-            .iter()
-            .filter_map(|origin| HeaderValue::from_str(origin).ok())
-            .collect()
-    } else {
-        raw_origins
+    let mut parsed_origins: Vec<HeaderValue> = DEFAULT_CORS_ORIGINS
+        .iter()
+        .filter_map(|origin| HeaderValue::from_str(origin).ok())
+        .collect();
+
+    if let Ok(raw_origins) = std::env::var("CORS_ALLOWED_ORIGINS") {
+        for origin in raw_origins
             .split(',')
-            .map(str::trim)
+            .map(|s| s.trim().trim_end_matches('/'))
             .filter(|s| !s.is_empty())
-            .filter_map(|origin| HeaderValue::from_str(origin).ok())
-            .collect()
-    };
+        {
+            if let Ok(hv) = HeaderValue::from_str(origin)
+                && !parsed_origins.contains(&hv)
+            {
+                parsed_origins.push(hv);
+            }
+        }
+    }
 
     CorsLayer::new()
         .allow_origin(AllowOrigin::list(parsed_origins))
@@ -47,12 +51,20 @@ fn build_cors_layer() -> CorsLayer {
             header::ACCEPT,
             header::AUTHORIZATION,
             header::CONTENT_TYPE,
+            header::ORIGIN,
+            header::RANGE,
             HeaderName::from_static("x-dev-org-id"),
             HeaderName::from_static("x-dev-publisher-name"),
             HeaderName::from_static("x-dev-user-id"),
             HeaderName::from_static("x-file-name"),
             HeaderName::from_static("x-request-id"),
         ])
+        .expose_headers([
+            header::CONTENT_LENGTH,
+            header::CONTENT_TYPE,
+            HeaderName::from_static("x-request-id"),
+        ])
+        .max_age(std::time::Duration::from_secs(3600))
 }
 
 async fn openapi() -> Json<utoipa::openapi::OpenApi> {

@@ -31,7 +31,17 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}, token?
   headers.set("Accept", "application/json");
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   if (token) headers.set("Authorization", `Bearer ${token}`);
-  const response = await fetch(buildApiUrl(path), { ...init, headers });
+  const url = buildApiUrl(path);
+  let response: Response;
+  try {
+    response = await fetch(url, { ...init, headers });
+  } catch (err) {
+    const target = baseUrl || window.location.origin;
+    const reason = err instanceof Error ? err.message : "Network error";
+    throw new Error(
+      `Cannot reach backend API at ${target} (${reason}). Verify the backend is running, VITE_API_BASE_URL is correct, and CORS allows ${window.location.origin}.`,
+    );
+  }
   const body: unknown = await response.json().catch(() => undefined);
   if (!response.ok) {
     const apiError = body as { error?: { code?: string; message?: string; request_id?: string } } | undefined;
