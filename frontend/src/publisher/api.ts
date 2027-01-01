@@ -17,8 +17,8 @@ import type {
 const LOCAL_DEV_ORG_ID = "11111111-1111-4111-8111-111111111111";
 
 function devHeaders(): HeadersInit {
-  // Only attach local development org header when Clerk publishable key is not configured.
-  if (!import.meta.env.VITE_CLERK_PUBLISHABLE_KEY) {
+  // Never send development identity headers to a production API.
+  if (!import.meta.env.PROD && !import.meta.env.VITE_CLERK_PUBLISHABLE_KEY) {
     return {
       "x-dev-org-id": LOCAL_DEV_ORG_ID,
       "x-dev-publisher-name": "Local Publisher Workspace",
@@ -28,11 +28,12 @@ function devHeaders(): HeadersInit {
 }
 
 async function publisherRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const demoToken = typeof window === "undefined" ? null : sessionStorage.getItem("admesh_demo_token");
   const headers = new Headers(devHeaders());
   if (init.headers) {
     new Headers(init.headers).forEach((val, key) => headers.set(key, val));
   }
-  const res = await apiRequest<{ data: T }>(path, { ...init, headers });
+  const res = await apiRequest<{ data: T }>(path, { ...init, headers }, demoToken ?? undefined);
   return res.data;
 }
 
@@ -197,7 +198,8 @@ export interface EndpointProbeResult {
 
 export async function probeEndpoint(endpoint: string, token?: string): Promise<EndpointProbeResult> {
   try {
-    await apiRequest<unknown>(endpoint, { method: "GET", headers: devHeaders() }, token);
+    const demoToken = token ?? (typeof window === "undefined" ? undefined : sessionStorage.getItem("admesh_demo_token") ?? undefined);
+    await apiRequest<unknown>(endpoint, { method: "GET", headers: devHeaders() }, demoToken);
     return {
       endpoint,
       reachable: true,

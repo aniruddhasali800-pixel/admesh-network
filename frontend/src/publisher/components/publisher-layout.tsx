@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { useBackendHealth } from "../api";
+import { DemoPublisherLogin } from "./demo-publisher-login";
 
 const publisherNav = [
   { to: "/publisher", label: "Overview", icon: LayoutDashboard, end: true },
@@ -86,6 +87,7 @@ export function PublisherLayout() {
             <Activity size={16} /> Publisher <span>/</span> Website Owner Console
           </div>
           <div className="topbar-actions">
+            <DemoPublisherLogin />
             <span className="api-state">
               <i style={{ background: health.isSuccess ? "#10b981" : "#f2b65e" }} />
               {statusText}
