@@ -33,11 +33,15 @@ For a complete local Docker stack using a local MongoDB container and local vide
 
 ## Frontend connection
 
-The frontend uses `VITE_API_BASE_URL` as its single API base URL.
+The frontend uses `VITE_API_BASE_URL` as its single API base URL. The repository does not contain the production Render service URL; set the actual AdMesh API URL in the frontend host's environment settings. Do not use a URL belonging to another Render application.
 
 - Local development: `VITE_API_BASE_URL=http://localhost:8080` (or leave it unset to use the Vite proxy).
-- Vercel: set `VITE_API_BASE_URL` to the actual public Render URL for this AdMesh API, with no trailing slash, then redeploy the frontend.
+- Vercel: set `VITE_API_BASE_URL` to the actual public Render URL for this AdMesh API, with no trailing slash, then redeploy the frontend. The project URL `https://admesh-network.vercel.app` is the frontend, not the API.
 - Backend: set `CORS_ALLOWED_ORIGINS` to the exact Vercel production domain and any preview/test domains you intend to use.
+
+### Production video upload requirements
+
+The upload call is a raw `PUT /api/v1/ads/{id}/video` request (not multipart form data), and accepts MP4, WebM, or MOV up to 25 MiB. The frontend must target this AdMesh API, and the backend must allow the frontend origin in CORS. Publisher endpoints require a valid Bearer JWT in production. The current frontend does not yet connect Clerk sessions to these requests, and the backend's JWT verifier is not a Clerk verifier, so production ad creation and upload authentication must be completed before this flow can work with production auth. Development `x-dev-*` headers are intentionally rejected by the production backend.
 
 The frontend no longer falls back to the unrelated YouPI checkout service. A production build without `VITE_API_BASE_URL` now reports a configuration error instead of silently sending AdMesh requests to another project.
 
