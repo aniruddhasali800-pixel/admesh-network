@@ -195,7 +195,7 @@ export function PublisherVerificationPage() {
                   <CopyButton value={instructions.http_file_url ?? ""} />
                 </div>
                 <CodeBlock
-                  title=".well-known/northstar-verification.txt"
+                  title=".well-known/adnetwork-verification.txt"
                   code={instructions.http_file_content ?? ""}
                 />
               </div>
@@ -285,7 +285,7 @@ export function PublisherVerificationPage() {
               </h3>
               <ul style={{ margin: 0, paddingLeft: 18, color: "#475569", fontSize: 12.5, lineHeight: 1.7 }}>
                 <li>
-                  <strong>DNS propagation:</strong> TXT records on <code>_northstar-verification.{activeSite.domain}</code> may take several minutes to propagate.
+                  <strong>DNS propagation:</strong> TXT records on <code>_adnetwork-verification.{activeSite.domain}</code> may take several minutes to propagate.
                 </li>
                 <li>
                   <strong>SSRF &amp; redirects:</strong> The backend blocks loopback, private IPs, metadata endpoints, and unsafe redirects when checking HTTP files.

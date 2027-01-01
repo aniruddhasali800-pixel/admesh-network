@@ -214,23 +214,89 @@ impl Default for SystemDnsTxtLookup {
 impl DnsTxtLookup for SystemDnsTxtLookup {
     async fn lookup_txt(&self, hostname: &str) -> Result<Vec<String>> {
         let query = encode_dns_txt_query(hostname)?;
-        let socket = UdpSocket::bind("0.0.0.0:0")
-            .await
-            .context("bind UDP socket for DNS lookup")?;
-        socket
-            .connect(&self.resolver_addr)
-            .await
-            .with_context(|| format!("connect DNS resolver {}", self.resolver_addr))?;
-        socket.send(&query).await.context("send DNS TXT query")?;
+        let udp_result = async {
+            let socket = UdpSocket::bind("0.0.0.0:0")
+                .await
+                .context("bind UDP socket for DNS lookup")?;
+            socket
+                .connect(&self.resolver_addr)
+                .await
+                .with_context(|| format!("connect DNS resolver {}", self.resolver_addr))?;
+            socket.send(&query).await.context("send DNS TXT query")?;
 
-        let mut buf = [0u8; 2048];
-        let len = tokio::time::timeout(Duration::from_secs(3), socket.recv(&mut buf))
-            .await
-            .context("DNS TXT lookup timed out")?
-            .context("receive DNS response")?;
+            let mut buf = [0u8; 2048];
+            let len = tokio::time::timeout(Duration::from_secs(2), socket.recv(&mut buf))
+                .await
+                .context("DNS TXT lookup timed out")?
+                .context("receive DNS response")?;
+            parse_dns_txt_response(&buf[..len])
+        }
+        .await;
 
-        parse_dns_txt_response(&buf[..len])
+        match udp_result {
+            Ok(records) => Ok(records),
+            Err(udp_error) => lookup_txt_over_https(hostname).await.with_context(|| {
+                format!("UDP DNS failed ({udp_error}); HTTPS DNS fallback failed")
+            }),
+        }
     }
+}
+
+#[derive(Debug, Deserialize)]
+struct HttpsDnsAnswer {
+    #[serde(rename = "type")]
+    record_type: u16,
+    data: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct HttpsDnsResponse {
+    #[serde(rename = "Answer", default)]
+    answers: Vec<HttpsDnsAnswer>,
+}
+
+async fn lookup_txt_over_https(hostname: &str) -> Result<Vec<String>> {
+    let response = reqwest::Client::builder()
+        .timeout(Duration::from_secs(5))
+        .build()?
+        .get("https://cloudflare-dns.com/dns-query")
+        .query(&[("name", hostname), ("type", "TXT")])
+        .header(reqwest::header::ACCEPT, "application/dns-json")
+        .send()
+        .await?
+        .error_for_status()?
+        .json::<HttpsDnsResponse>()
+        .await?;
+
+    Ok(response
+        .answers
+        .into_iter()
+        .filter(|answer| answer.record_type == 16)
+        .map(|answer| decode_doh_txt(&answer.data))
+        .collect())
+}
+
+fn decode_doh_txt(raw: &str) -> String {
+    if !raw.contains('"') {
+        return raw.to_string();
+    }
+
+    let mut decoded = String::new();
+    let mut in_quote = false;
+    let mut escaped = false;
+    for ch in raw.chars() {
+        if escaped {
+            decoded.push(ch);
+            escaped = false;
+        } else if ch == '\\' && in_quote {
+            escaped = true;
+        } else if ch == '"' {
+            in_quote = !in_quote;
+        } else if in_quote {
+            decoded.push(ch);
+        }
+    }
+    decoded
 }
 
 pub struct SafeHttpChallengeFetcher;
