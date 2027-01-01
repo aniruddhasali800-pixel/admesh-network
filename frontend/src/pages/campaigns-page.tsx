@@ -17,6 +17,11 @@ function formatBytes(bytes: number | null): string {
 
 export function CampaignsPage() {
   const queryClient = useQueryClient();
+  const [demoToken, setDemoToken] = useState(() => sessionStorage.getItem("admesh_demo_token"));
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [loginBusy, setLoginBusy] = useState(false);
   const [showForm, setShowForm] = useState(true);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -28,7 +33,8 @@ export function CampaignsPage() {
 
   const adsQuery = useQuery({
     queryKey: ["business-ads"],
-    queryFn: () => adsApi.listAds(),
+    queryFn: () => adsApi.listAds(demoToken ?? undefined),
+    enabled: !import.meta.env.PROD || Boolean(demoToken),
     retry: false,
   });
 
@@ -48,9 +54,9 @@ export function CampaignsPage() {
         title: title.trim(),
         description: description.trim(),
         destination_url: destinationUrl.trim(),
-      });
+      }, demoToken ?? undefined);
       if (!videoFile) return created;
-      return adsApi.uploadVideo(created.id, videoFile);
+      return adsApi.uploadVideo(created.id, videoFile, demoToken ?? undefined);
     },
     onSuccess: (ad) => {
       queryClient.invalidateQueries({ queryKey: ["business-ads"] });
@@ -73,13 +79,13 @@ export function CampaignsPage() {
 
   const toggleStatus = useMutation({
     mutationFn: (ad: BusinessAd) =>
-      adsApi.updateStatus(ad.id, ad.status === "active" ? "paused" : "active"),
+      adsApi.updateStatus(ad.id, ad.status === "active" ? "paused" : "active", demoToken ?? undefined),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["business-ads"] }),
     onError: (err) => setFormError(err instanceof Error ? err.message : "Failed to update status."),
   });
 
   const removeAd = useMutation({
-    mutationFn: (id: string) => adsApi.deleteAd(id),
+    mutationFn: (id: string) => adsApi.deleteAd(id, demoToken ?? undefined),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["business-ads"] }),
     onError: (err) => setFormError(err instanceof Error ? err.message : "Failed to delete ad."),
   });
@@ -125,6 +131,29 @@ export function CampaignsPage() {
   );
   const ads = adsQuery.data ?? [];
 
+  const signInToDemo = async (event: FormEvent) => {
+    event.preventDefault();
+    setLoginBusy(true);
+    setLoginError(null);
+    try {
+      const session = await adsApi.demoLogin(loginEmail.trim(), loginPassword);
+      sessionStorage.setItem("admesh_demo_token", session.token);
+      setDemoToken(session.token);
+      setLoginPassword("");
+      await queryClient.invalidateQueries({ queryKey: ["business-ads"] });
+    } catch (err) {
+      setLoginError(err instanceof Error ? err.message : "Demo sign-in failed.");
+    } finally {
+      setLoginBusy(false);
+    }
+  };
+
+  const signOutDemo = () => {
+    sessionStorage.removeItem("admesh_demo_token");
+    setDemoToken(null);
+    queryClient.removeQueries({ queryKey: ["business-ads"] });
+  };
+
   return (
     <>
       <PageHeading
@@ -141,6 +170,33 @@ export function CampaignsPage() {
           </button>
         }
       />
+
+      {import.meta.env.PROD && (
+        <form onSubmit={demoToken ? (event) => { event.preventDefault(); signOutDemo(); } : signInToDemo}
+          className="callout" style={{ display: "flex", flexWrap: "wrap", alignItems: "end", gap: "0.75rem", marginBottom: "1rem" }}>
+          {demoToken ? (
+            <>
+              <span style={{ flex: 1 }}>Demo session is active for this browser tab.</span>
+              <button className="button" type="submit">Sign out of demo</button>
+            </>
+          ) : (
+            <>
+              <label style={{ display: "grid", gap: "0.35rem", fontSize: "0.875rem" }}>
+                <span>Demo email</span>
+                <input type="email" autoComplete="username" value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} required />
+              </label>
+              <label style={{ display: "grid", gap: "0.35rem", fontSize: "0.875rem" }}>
+                <span>Demo password</span>
+                <input type="password" autoComplete="current-password" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} required />
+              </label>
+              <button className="button button-primary" type="submit" disabled={loginBusy}>
+                {loginBusy ? "Signing in…" : "Sign in to demo"}
+              </button>
+              {loginError && <div role="alert" style={{ flexBasis: "100%", color: "#b91c1c", fontSize: "0.875rem" }}>{loginError}</div>}
+            </>
+          )}
+        </form>
+      )}
 
       {showForm && (
         <form

@@ -21,8 +21,9 @@ export interface BusinessAd {
   updated_at: string;
 }
 
-function authHeaders(): HeadersInit {
-  if (!import.meta.env.VITE_CLERK_PUBLISHABLE_KEY) {
+function authHeaders(token?: string): HeadersInit {
+  if (token) return { Authorization: `Bearer ${token}` };
+  if (!import.meta.env.PROD && !import.meta.env.VITE_CLERK_PUBLISHABLE_KEY) {
     return {
       "x-dev-org-id": LOCAL_DEV_ORG_ID,
       "x-dev-publisher-name": "Business Advertiser Workspace",
@@ -36,11 +37,19 @@ export function adVideoSrc(videoUrl: string | null): string | null {
 }
 
 export const adsApi = {
-  async listAds(): Promise<BusinessAd[]> {
+  async demoLogin(email: string, password: string): Promise<{ token: string; expires_in: number }> {
+    const response = await apiRequest<{ data: { token: string; expires_in: number } }>(
+      "/api/v1/auth/demo",
+      { method: "POST", body: JSON.stringify({ email, password }) },
+    );
+    return response.data;
+  },
+
+  async listAds(token?: string): Promise<BusinessAd[]> {
     const res = await apiRequest<{ data: BusinessAd[] }>("/api/v1/ads", {
       method: "GET",
-      headers: authHeaders(),
-    });
+      headers: authHeaders(token),
+    }, token);
     return res.data;
   },
 
@@ -48,19 +57,20 @@ export const adsApi = {
     title: string;
     description: string;
     destination_url: string;
-  }): Promise<BusinessAd> {
+  }, token?: string): Promise<BusinessAd> {
     const res = await apiRequest<{ data: BusinessAd }>("/api/v1/ads", {
       method: "POST",
-      headers: authHeaders(),
+      headers: authHeaders(token),
       body: JSON.stringify(input),
-    });
+    }, token);
     return res.data;
   },
 
-  async uploadVideo(adId: string, file: File): Promise<BusinessAd> {
+  async uploadVideo(adId: string, file: File, token?: string): Promise<BusinessAd> {
     const contentType = file.type || "video/mp4";
     const safeHeaderName = file.name.replace(/[^\x20-\x7E]/g, "_").trim() || "ad-video.mp4";
     const headers = new Headers(authHeaders());
+    if (token) headers.set("Authorization", `Bearer ${token}`);
     headers.set("Content-Type", contentType);
     headers.set("x-file-name", safeHeaderName);
     headers.set("Accept", "application/json");
@@ -87,19 +97,19 @@ export const adsApi = {
     return (payload as { data: BusinessAd }).data;
   },
 
-  async updateStatus(adId: string, status: AdStatus): Promise<BusinessAd> {
+  async updateStatus(adId: string, status: AdStatus, token?: string): Promise<BusinessAd> {
     const res = await apiRequest<{ data: BusinessAd }>(`/api/v1/ads/${adId}`, {
       method: "PATCH",
-      headers: authHeaders(),
+      headers: authHeaders(token),
       body: JSON.stringify({ status }),
-    });
+    }, token);
     return res.data;
   },
 
-  async deleteAd(adId: string): Promise<void> {
+  async deleteAd(adId: string, token?: string): Promise<void> {
     await apiRequest<{ data: { deleted: boolean; id: string } }>(`/api/v1/ads/${adId}`, {
       method: "DELETE",
-      headers: authHeaders(),
-    });
+      headers: authHeaders(token),
+    }, token);
   },
 };

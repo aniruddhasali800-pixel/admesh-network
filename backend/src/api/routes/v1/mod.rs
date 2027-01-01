@@ -8,6 +8,7 @@ pub mod categories;
 pub mod clicks;
 pub mod conversions;
 pub mod creatives;
+pub mod demo_auth;
 pub mod domains;
 pub mod earnings;
 pub mod games;
@@ -34,6 +35,7 @@ use axum::{Router, routing::any};
 pub fn router() -> Router<AppState> {
     Router::new()
         .merge(health::router())
+        .nest("/auth", demo_auth::router())
         .route("/me", any(crate::errors::not_implemented))
         .route("/organizations", any(crate::errors::not_implemented))
         .route("/advertisers", any(crate::errors::not_implemented))
